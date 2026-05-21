@@ -1,0 +1,282 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>店铺陈列AI评价系统</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/vuetify@3.4.0/dist/vuetify.min.css">
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;500;700&display=swap" rel="stylesheet">
+  <style>
+    * { font-family: 'Noto Sans SC', sans-serif; }
+    body { background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); min-height: 100vh; }
+    .main-container { max-width: 900px; margin: 40px auto; padding: 20px; }
+    .upload-section { background: white; border-radius: 16px; padding: 24px; margin-bottom: 20px; box-shadow: 0 4px 20px rgba(0,0,0,0.1); }
+    .upload-area { border: 3px dashed #ccc; border-radius: 12px; padding: 40px; text-align: center; cursor: pointer; transition: all 0.3s; }
+    .upload-area:hover { border-color: #667eea; background: rgba(102,126,234,0.05); }
+    .upload-area.dragover { border-color: #667eea; background: rgba(102,126,234,0.15); }
+    .upload-area.has-image { border-color: #4CAF50; background: rgba(76,175,80,0.1); }
+    .result-card { background: white; border-radius: 16px; padding: 24px; margin-top: 20px; box-shadow: 0 4px 20px rgba(0,0,0,0.1); }
+    .rating-badge { padding: 12px 32px; border-radius: 24px; font-weight: bold; font-size: 24px; display: inline-block; }
+    .rating-good { background: #4CAF50; color: white; }
+    .rating-fair { background: #FF9800; color: white; }
+    .rating-poor { background: #f44336; color: white; }
+    .section-title { font-size: 18px; font-weight: bold; margin-bottom: 16px; display: flex; align-items: center; gap: 8px; }
+    .thumb-grid { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 10px; }
+    .thumb-item { position: relative; }
+    .thumb-img { width: 100px; height: 100px; object-fit: cover; border-radius: 8px; border: 2px solid #eee; }
+    .thumb-remove { position: absolute; top: -8px; right: -8px; background: red; color: white; border-radius: 50%; width: 20px; height: 20px; display: flex; align-items: center; justify-content: center; cursor: pointer; font-size: 12px; }
+    .analyze-btn { margin-top: 20px; }
+    .loading-text { font-size: 14px; color: #666; margin-top: 8px; }
+  </style>
+</head>
+<body>
+  <div id="app">
+    <div class="main-container">
+      <v-card class="pa-4 mb-4" color="white">
+        <div class="d-flex justify-space-between align-center">
+          <div>
+            <h1 class="text-h4">🏪 店铺陈列AI评价</h1>
+            <p class="text-grey">上传1-3张门店陈列照片，AI综合评价</p>
+          </div>
+        </div>
+      </v-card>
+
+      <div class="upload-section">
+        <div class="section-title">
+          <v-icon color="purple">mdi-store</v-icon>
+          陈列效果评价（1-3张图片）
+        </div>
+        
+        <div 
+          class="upload-area" 
+          :class="{ dragover, 'has-image': displayFiles.length > 0 }"
+          @click="$refs.displayInput.click()"
+          @dragover.prevent="dragover = true"
+          @dragleave="dragover = false"
+          @drop.prevent="handleDrop"
+        >
+          <template v-if="displayFiles.length === 0">
+            <v-icon size="48" color="grey">mdi-image-plus</v-icon>
+            <h3 class="text-h6 mt-2">点击或拖拽上传陈列照片</h3>
+            <p class="text-grey text-caption">支持1-3张图片同时上传</p>
+          </template>
+          <template v-else>
+            <div class="thumb-grid">
+              <div v-for="(file, index) in displayFiles" :key="index" class="thumb-item">
+                <img :src="file.preview" class="thumb-img">
+                <div class="thumb-remove" @click.stop="removeFile(index)">×</div>
+              </div>
+            </div>
+            <v-btn class="mt-2" size="small" variant="outlined" @click.stop="$refs.displayInput.click()">添加更多</v-btn>
+          </template>
+          <input ref="displayInput" type="file" accept="image/*" multiple style="display:none" @change="handleSelect">
+        </div>
+
+        <div class="mt-3 text-caption text-grey" v-if="displayFiles.length > 0">
+          已选择 {{ displayFiles.length }} 张图片（共支持1-3张）
+        </div>
+
+        <div v-if="displayResult" class="result-card text-center">
+          <div class="mb-3">
+            <span class="rating-badge" :class="'rating-' + getRatingClass(displayResult.display_rating)">{{ displayResult.display_rating }}</span>
+          </div>
+          <p class="text-h6">{{ displayResult.display_reason }}</p>
+        </div>
+      </div>
+
+      <div class="analyze-btn">
+        <v-btn 
+          block 
+          color="primary" 
+          size="large" 
+          @click="analyzeDisplay" 
+          :loading="analyzing"
+          :disabled="analyzing || displayFiles.length === 0"
+        >
+          <v-icon start>mdi-robot</v-icon>
+          {{ analyzing ? '分析中...' : '开始AI评价' }}
+        </v-btn>
+        <p v-if="analyzing" class="loading-text text-center mt-2">AI正在分析中，请稍候...</p>
+      </div>
+
+      <div v-if="displayResult" class="result-card mt-4 text-center">
+        <v-btn color="primary" @click="resetAll">
+          <v-icon start>mdi-plus</v-icon>
+          继续评价下一个门店
+        </v-btn>
+      </div>
+
+    </div>
+
+    <v-snackbar v-model="snackbar.show" :color="snackbar.color">
+      {{ snackbar.text }}
+    </v-snackbar>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/vue@3.4.0/dist/vue.global.prod.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/vuetify@3.4.0/dist/vuetify.min.js"></script>
+  <script>
+    const { createApp, ref } = Vue;
+    const { createVuetify } = Vuetify;
+
+    const vuetify = createVuetify();
+
+    const app = createApp({
+      setup() {
+        const analyzing = ref(false);
+        const displayFiles = ref([]);
+        const displayResult = ref(null);
+        const dragover = ref(false);
+        const snackbar = ref({ show: false, text: '', color: 'success' });
+
+        const showSnackbar = (text, color = 'success') => {
+          snackbar.value = { show: true, text, color };
+        };
+
+        const getRatingClass = (rating) => {
+          if (rating === '好') return 'good';
+          if (rating === '较好') return 'fair';
+          return 'poor';
+        };
+
+        const handleSelect = (e) => {
+          const files = Array.from(e.target.files);
+          addFiles(files);
+        };
+
+        const handleDrop = (e) => {
+          dragover.value = false;
+          const files = Array.from(e.dataTransfer.files).filter(f => f.type.startsWith('image/'));
+          addFiles(files);
+        };
+
+        const addFiles = (files) => {
+          const remaining = 3 - displayFiles.value.length;
+          if (remaining <= 0) {
+            showSnackbar('最多只能上传3张图片', 'warning');
+            return;
+          }
+          files.slice(0, remaining).forEach(file => {
+            const reader = new FileReader();
+            reader.onload = (e) => {
+              displayFiles.value.push({
+                file: file,
+                preview: e.target.result
+              });
+            };
+            reader.readAsDataURL(file);
+          });
+          displayResult.value = null;
+        };
+
+        const removeFile = (index) => {
+          displayFiles.value.splice(index, 1);
+          displayResult.value = null;
+        };
+
+        const analyzeDisplay = async () => {
+          if (displayFiles.value.length === 0) {
+            showSnackbar('请先上传图片', 'warning');
+            return;
+          }
+
+          analyzing.value = true;
+          displayResult.value = null;
+          
+          try {
+            const API_KEY = 'sk-eymiqbggvchirephtfvuzqpeecolujggndhjxorklgwmscyj';
+            
+            const prompt = `你是一个零售店铺陈列评审专家。请严格判断这张店铺陈列照片的等级：
+
+【好】必须全部满足：
+1. 陈列主题醒目、有冲击力
+2. 有固定陈列专区
+3. 创意陈列元素多
+4. 生动化陈列好
+5. 整体陈列效果佳
+
+【较好】满足：
+1. 陈列主题较为醒目
+2. 有相对固定陈列专区
+3. 有零星创意陈列、生动化陈列元素
+4. 整体陈列效果较好
+
+【一般】满足任一：
+1. 陈列主题不够突出
+2. 无固定陈列专区
+3. 缺乏创意陈列和生动化陈列
+4. 整体陈列效果一般
+
+请仔细对比照片内容，严格判断等级。如果5个"好"的条件都满足，请返回"好"。
+
+返回JSON：
+{
+  "display_rating": "好|较好|一般",
+  "display_reason": "一句话评价"
+}`;
+
+            const imageContents = displayFiles.value.map((f, i) => ({
+              type: 'image_url',
+              image_url: { url: f.preview }
+            }));
+
+            const response = await fetch('https://api.siliconflow.cn/v1/chat/completions', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${API_KEY}` },
+              body: JSON.stringify({
+                model: 'Qwen/Qwen3-VL-32B-Instruct',
+                messages: [{ role: 'user', content: [
+                  { type: 'text', text: prompt },
+                  ...imageContents
+                ]}],
+                max_tokens: 200
+              })
+            });
+
+            const data = await response.json();
+            const aiResponse = data.choices?.[0]?.message?.content || '';
+            
+            try {
+              const jsonMatch = aiResponse.match(/\{[\s\S]*\}/);
+              if (jsonMatch) {
+                const result = JSON.parse(jsonMatch[0]);
+                // 只保留rating和reason
+                displayResult.value = {
+                  display_rating: result.display_rating || '一般',
+                  display_reason: result.display_reason || ''
+                };
+              } else {
+                throw new Error('No JSON');
+              }
+            } catch (e) {
+              displayResult.value = {
+                display_rating: '一般',
+                display_reason: aiResponse.substring(0, 50) || '无法识别'
+              };
+            }
+          } catch (error) {
+            console.error(error);
+            showSnackbar('分析失败，请重试', 'error');
+          } finally {
+            analyzing.value = false;
+          }
+        };
+
+        const resetAll = () => {
+          displayFiles.value = [];
+          displayResult.value = null;
+          document.querySelector('input[type="file"]').value = '';
+        };
+
+        return {
+          analyzing, displayFiles, displayResult, dragover, snackbar,
+          handleSelect, handleDrop, removeFile, analyzeDisplay, resetAll, getRatingClass
+        };
+      }
+    });
+
+    app.use(vuetify);
+    app.mount('#app');
+  </script>
+</body>
+</html>

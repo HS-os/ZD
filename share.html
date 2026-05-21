@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>店铺评价结果 - 分享</title>
+  <script src="https://cdn.jsdelivr.net/npm/vue@3.4.0/dist/vue.global.prod.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/vuetify@3.4.0/dist/vuetify.min.js"></script>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/vuetify@3.4.0/dist/vuetify.min.css">
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;500;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@mdi/font@7.3.67/css/materialdesignicons.min.css">
+  <style>
+    * { font-family: 'Noto Sans SC', sans-serif; box-sizing: border-box; }
+    body { background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); min-height: 100vh; padding: 20px; }
+    .result-card { background: white; border-radius: 16px; padding: 24px; max-width: 600px; margin: 0 auto; box-shadow: 0 10px 40px rgba(0,0,0,0.2); }
+    .rating-badge { padding: 8px 20px; border-radius: 20px; font-weight: bold; font-size: 18px; }
+    .rating-good { background: #4CAF50; color: white; }
+    .rating-fair { background: #FF9800; color: white; }
+    .rating-poor { background: #f44336; color: white; }
+    .loading { text-align: center; padding: 60px; }
+    .image-row { display: flex; gap: 12px; margin-bottom: 20px; }
+    .image-row img { width: 50%; height: 150px; object-fit: cover; border-radius: 8px; }
+  </style>
+</head>
+<body>
+  <div id="app">
+    <div v-if="loading" class="loading">
+      <v-progress-circular indeterminate size="64" color="primary"></v-progress-circular>
+      <p class="mt-4">加载中...</p>
+    </div>
+
+    <div v-else-if="error" class="result-card text-center">
+      <v-icon size="80" color="error">mdi-alert-circle</v-icon>
+      <h2 class="text-h5 mt-4">{{ error }}</h2>
+      <p class="text-grey mt-2">该分享链接可能已失效</p>
+      <v-btn color="primary" class="mt-4" href="/">返回首页</v-btn>
+    </div>
+
+    <div v-else class="result-card">
+      <div class="text-center mb-6">
+        <h1 class="text-h4">📊 店铺陈列AI评价</h1>
+        <p class="text-grey">{{ formatDate(data.created_at) }}</p>
+      </div>
+
+      <!-- 两张图片 -->
+      <div v-if="data.display_image || data.appearance_image" class="image-row">
+        <img v-if="data.display_image" :src="data.display_image" alt="陈列效果">
+        <img v-if="data.appearance_image" :src="data.appearance_image" alt="店容店貌">
+      </div>
+
+      <!-- 陈列效果 -->
+      <v-card variant="tonal" color="purple-lighten-5" class="mb-4 pa-4" rounded="lg">
+        <div class="d-flex align-center mb-3">
+          <span style="font-size: 24px; margin-right: 8px;">🛍️</span>
+          <span class="text-h6">陈列效果</span>
+          <span class="rating-badge ml-3" :class="'rating-' + getRatingClass(data.display_rating)">{{ data.display_rating }}</span>
+        </div>
+        <p class="text-body-1 mb-3">{{ data.display_reason }}</p>
+        <div class="d-flex flex-wrap ga-2">
+          <v-chip v-for="(detail, i) in displayDetails" :key="i" size="small" color="purple" variant="flat">{{ detail }}</v-chip>
+        </div>
+      </v-card>
+
+      <!-- 店容店貌 -->
+      <v-card variant="tonal" color="blue-lighten-5" class="mb-4 pa-4" rounded="lg">
+        <div class="d-flex align-center mb-3">
+          <span style="font-size: 24px; margin-right: 8px;">🏠</span>
+          <span class="text-h6">店容店貌</span>
+          <span class="rating-badge ml-3" :class="'rating-' + getRatingClass(data.appearance_rating)">{{ data.appearance_rating }}</span>
+        </div>
+        <p class="text-body-1 mb-3">{{ data.appearance_reason }}</p>
+        <div class="d-flex flex-wrap ga-2">
+          <v-chip v-for="(detail, i) in appearanceDetails" :key="i" size="small" color="blue" variant="flat">{{ detail }}</v-chip>
+        </div>
+      </v-card>
+
+      <v-alert type="info" variant="tonal">
+        <strong>💡 总体评价：</strong>{{ data.summary }}
+      </v-alert>
+
+      <div class="text-center mt-6">
+        <v-btn color="primary" size="large" href="/" rounded="lg">
+          <v-icon start>mdi-plus</v-icon>
+          我也要评价
+        </v-btn>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const { createApp, ref, computed, onMounted } = Vue;
+    const { createVuetify } = Vuetify;
+
+    const app = createApp({
+      setup() {
+        const loading = ref(true);
+        const error = ref('');
+        const data = ref({});
+
+        const getRatingClass = (rating) => {
+          if (rating === '好') return 'good';
+          if (rating === '较好') return 'fair';
+          return 'poor';
+        };
+
+        const formatDate = (dateStr) => {
+          if (!dateStr) return '';
+          return new Date(dateStr).toLocaleString('zh-CN');
+        };
+
+        const displayDetails = computed(() => {
+          if (Array.isArray(data.value.display_details)) {
+            return data.value.display_details;
+          }
+          return [];
+        });
+
+        const appearanceDetails = computed(() => {
+          if (Array.isArray(data.value.appearance_details)) {
+            return data.value.appearance_details;
+          }
+          return [];
+        });
+
+        onMounted(() => {
+          const params = new URLSearchParams(window.location.search);
+          const shareId = params.get('share');
+
+          if (!shareId) {
+            error.value = '无效的分享链接';
+            loading.value = false;
+            return;
+          }
+
+          // 从localStorage获取分享数据
+          setTimeout(() => {
+            try {
+              const allHistory = JSON.parse(localStorage.getItem('store_display_ai_data_v2') || '[]');
+              const item = allHistory.find(i => i.id === shareId);
+              
+              if (item) {
+                data.value = item;
+              } else {
+                // 尝试从sessionStorage获取
+                const sessionData = sessionStorage.getItem('share_' + shareId);
+                if (sessionData) {
+                  data.value = JSON.parse(sessionData);
+                } else {
+                  error.value = '该分享已过期或不存在';
+                }
+              }
+            } catch (e) {
+              error.value = '加载失败';
+            }
+            loading.value = false;
+          }, 500);
+        });
+
+        return { loading, error, data, getRatingClass, formatDate, displayDetails, appearanceDetails };
+      }
+    });
+
+    app.use(createVuetify());
+    app.mount('#app');
+  </script>
+</body>
+</html>

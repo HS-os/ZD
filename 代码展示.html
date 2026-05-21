@@ -1,0 +1,232 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>前端代码关键部分展示</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/vuetify@3.4.0/dist/vuetify.min.css">
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;500;700&display=swap" rel="stylesheet">
+  <style>
+    * { font-family: 'Consolas', 'Noto Sans SC', monospace; }
+    body { background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%); min-height: 100vh; padding: 40px 20px; }
+    .container { max-width: 1000px; margin: 0 auto; }
+    h1 { color: #00d4ff; text-align: center; font-size: 28px; margin-bottom: 40px; }
+    h2 { color: #fff; font-size: 20px; margin: 30px 0 15px 0; padding-left: 15px; border-left: 4px solid #00d4ff; }
+    .code-block { background: #0d1117; border-radius: 8px; padding: 20px; overflow-x: auto; margin-bottom: 30px; box-shadow: 0 4px 20px rgba(0,0,0,0.5); border: 1px solid #30363d; }
+    .code-block pre { margin: 0; color: #c9d1d9; font-size: 13px; line-height: 1.6; }
+    .comment { color: #8b949e; }
+    .keyword { color: #ff7b72; }
+    .string { color: #a5d6ff; }
+    .function { color: #d2a8ff; }
+    .variable { color: #ffa657; }
+    .number { color: #79c0ff; }
+    .type { color: #7ee787; }
+    .highlight-line { background: rgba(0, 212, 255, 0.1); display: block; margin: 0 -20px; padding: 0 20px; }
+    .label { display: inline-block; background: #00d4ff; color: #000; padding: 2px 10px; border-radius: 4px; font-size: 12px; font-weight: bold; margin-bottom: 10px; }
+    .section { margin-bottom: 40px; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>🏪 店铺AI评价系统 - 前端关键代码</h1>
+
+    <!-- 1. Vue响应式数据 -->
+    <div class="section">
+      <h2>1️⃣ Vue响应式数据 - 定义四个评价模块</h2>
+      <div class="code-block">
+        <span class="label">响应式状态</span>
+        <pre>
+<span class="comment">// 1. 陈列效果</span>
+<span class="keyword">const</span> displayAnalyzing = <span class="function">ref</span>(<span class="keyword">false</span>);
+<span class="keyword">const</span> displayFiles = <span class="function">ref</span>([]);
+<span class="keyword">const</span> displayResult = <span class="function">ref</span>(<span class="keyword">null</span>);
+<span class="keyword">const</span> displayDragover = <span class="function">ref</span>(<span class="keyword">false</span>);
+
+<span class="comment">// 2. 店容店貌</span>
+<span class="keyword">const</span> appearanceAnalyzing = <span class="function">ref</span>(<span class="keyword">false</span>);
+<span class="keyword">const</span> appearanceFiles = <span class="function">ref</span>([]);
+<span class="keyword">const</span> appearanceResult = <span class="function">ref</span>(<span class="keyword">null</span>);
+<span class="keyword">const</span> appearanceDragover = <span class="function">ref</span>(<span class="keyword">false</span>);
+
+<span class="comment">// 3. 陈列资源</span>
+<span class="keyword">const</span> resourceAnalyzing = <span class="function">ref</span>(<span class="keyword">false</span>);
+<span class="keyword">const</span> resourceFiles = <span class="function">ref</span>([]);
+<span class="keyword">const</span> resourceResult = <span class="function">ref</span>(<span class="keyword">null</span>);
+<span class="keyword">const</span> resourceDragover = <span class="function">ref</span>(<span class="keyword">false</span>);
+
+<span class="comment">// 4. 卷烟陈列面积</span>
+<span class="keyword">const</span> areaAnalyzing = <span class="function">ref</span>(<span class="keyword">false</span>);
+<span class="keyword">const</span> areaFiles = <span class="function">ref</span>([]);
+<span class="keyword">const</span> areaResult = <span class="function">ref</span>(<span class="keyword">null</span>);
+<span class="keyword">const</span> areaDragover = <span class="function">ref</span>(<span class="keyword">false</span>);
+        </pre>
+      </div>
+    </div>
+
+    <!-- 2. 图片上传处理 - drag & drop -->
+    <div class="section">
+      <h2>2️⃣ 图片上传处理 - drag & drop</h2>
+      <div class="code-block">
+        <span class="label">拖拽上传</span>
+        <pre>
+<span class="comment">// HTML模板中的拖拽区域</span>
+&lt;<span class="type">div</span> <span class="variable">class</span>=<span class="string">"upload-area"</span>
+     @dragover.<span class="variable">prevent</span>=<span class="string">"displayDragover = true"</span>
+     @dragleave=<span class="string">"displayDragover = false"</span>
+     @drop.<span class="variable">prevent</span>=<span class="string">"handleDrop($event, 'display')"</span>&gt;
+  ...
+&lt;/<span class="type">div</span>&gt;
+
+<span class="comment">// 处理拖拽上传</span>
+<span class="keyword">const</span> <span class="function">handleDrop</span> = (e, type) => {
+  <span class="keyword">if</span> (type === <span class="string">'display'</span>) displayDragover.<span class="variable">value</span> = <span class="keyword">false</span>;
+  <span class="keyword">if</span> (type === <span class="string">'appearance'</span>) appearanceDragover.<span class="variable">value</span> = <span class="keyword">false</span>;
+  <span class="keyword">if</span> (type === <span class="string">'resource'</span>) resourceDragover.<span class="variable">value</span> = <span class="keyword">false</span>;
+  <span class="keyword">if</span> (type === <span class="string">'area'</span>) areaDragover.<span class="variable">value</span> = <span class="keyword">false</span>;
+  
+  <span class="keyword">const</span> files = <span class="type">Array</span>.<span class="function">from</span>(e.<span class="variable">dataTransfer</span>.<span class="variable">files</span>)
+    .<span class="function">filter</span>(f => f.<span class="variable">type</span>.<span class="function">startsWith</span>(<span class="string">'image/'</span>));
+  <span class="function">addFiles</span>(files, type);
+};
+
+<span class="comment">// 添加文件并转为Base64预览</span>
+<span class="keyword">const</span> <span class="function">addFiles</span> = (files, type) => {
+  <span class="keyword">const</span> target = type === <span class="string">'display'</span> ? displayFiles : appearanceFiles;
+  files.<span class="function">slice</span>(<span class="number">0</span>, <span class="number">3</span> - target.<span class="variable">value</span>.<span class="variable">length</span>).<span class="function">forEach</span>(file => {
+    <span class="keyword">const</span> reader = <span class="keyword">new</span> <span class="type">FileReader</span>();
+    reader.<span class="variable">onload</span> = (e) => {
+      target.<span class="variable">value</span>.<span class="function">push</span>({ file, <span class="variable">preview</span>: e.<span class="variable">target</span>.<span class="variable">result</span> });
+    };
+    reader.<span class="function">readAsDataURL</span>(file);
+  });
+};
+        </pre>
+      </div>
+    </div>
+
+    <!-- 3. AI接口调用 -->
+    <div class="section">
+      <h2>3️⃣ AI接口调用 - Silicon Flow API</h2>
+      <div class="code-block">
+        <span class="label">API调用</span>
+        <pre>
+<span class="comment">// Silicon Flow API 配置</span>
+<span class="keyword">const</span> API_KEY = <span class="string">'sk-eymiqbggvchirephtfvuzqpeecolujggndhjxorklgwmscyj'</span>;
+<span class="keyword">const</span> API_URL = <span class="string">'https://api.siliconflow.cn/v1/chat/completions'</span>;
+
+<span class="comment">// 分析陈列效果</span>
+<span class="keyword">const</span> <span class="function">analyzeDisplay</span> = <span class="keyword">async</span> () => {
+  displayAnalyzing.<span class="variable">value</span> = <span class="keyword">true</span>;
+  displayResult.<span class="variable">value</span> = <span class="keyword">null</span>;
+  
+  <span class="keyword">try</span> {
+    <span class="keyword">const</span> response = <span class="keyword">await</span> <span class="function">fetch</span>(API_URL, {
+      <span class="variable">method</span>: <span class="string">'POST'</span>,
+      <span class="variable">headers</span>: {
+        <span class="string">'Content-Type'</span>: <span class="string">'application/json'</span>,
+        <span class="string">'Authorization'</span>: <span class="string">`Bearer <span class="variable">${API_KEY}</span>`</span>
+      },
+      <span class="variable">body</span>: <span class="type">JSON</span>.<span class="function">stringify</span>({
+        <span class="variable">model</span>: <span class="string">'Qwen/Qwen3-VL-32B-Instruct'</span>,
+        <span class="variable">messages</span>: [{
+          <span class="variable">role</span>: <span class="string">'user'</span>,
+          <span class="variable">content</span>: [
+            { <span class="variable">type</span>: <span class="string">'text'</span>, <span class="variable">text</span>: prompt },
+            ...displayFiles.<span class="variable">value</span>.<span class="function">map</span>(f => ({
+              <span class="variable">type</span>: <span class="string">'image_url'</span>,
+              <span class="variable">image_url</span>: { <span class="variable">url</span>: f.<span class="variable">preview</span> }
+            }))
+          ]
+        }],
+        <span class="variable">max_tokens</span>: <span class="number">100</span>
+      })
+    });
+    
+    <span class="keyword">const</span> data = <span class="keyword">await</span> response.<span class="function">json</span>();
+    <span class="keyword">const</span> aiResponse = data.<span class="variable">choices</span>?.[<span class="number">0</span>]?.<span class="variable">message</span>?.<span class="variable">content</span> || <span class="string">''</span>;
+    
+    <span class="comment">// 解析JSON结果</span>
+    <span class="keyword">const</span> jsonMatch = aiResponse.<span class="function">match</span>(<span class="string">/\{[\s\S]*\}/</span>);
+    <span class="keyword">if</span> (jsonMatch) {
+      <span class="keyword">const</span> result = <span class="type">JSON</span>.<span class="function">parse</span>(jsonMatch[<span class="number">0</span>]);
+      displayResult.<span class="variable">value</span> = { <span class="variable">rating</span>: result.<span class="variable">rating</span> || <span class="string">'一般'</span> };
+    }
+  } <span class="keyword">catch</span> (error) {
+    console.<span class="function">error</span>(error);
+  } <span class="keyword">finally</span> {
+    displayAnalyzing.<span class="variable">value</span> = <span class="keyword">false</span>;
+  }
+};
+        </pre>
+      </div>
+    </div>
+
+    <!-- 4. 评价标准Prompt -->
+    <div class="section">
+      <h2>4️⃣ 评价标准Prompt - 各模块评判逻辑</h2>
+      <div class="code-block">
+        <span class="label">陈列效果评判</span>
+        <pre>
+<span class="keyword">const</span> prompt = <span class="string">`你是一个零售门店陈列评审专家。请仔细分析照片。
+
+【陈列效果评价】（满足任一条件即可给"好"）：
+- 陈列主题醒目（如节日主题、促销主题、品牌主题等）
+- 有固定陈列专区（货架专区、堆头专区等）
+- 有创意陈列元素（造型陈列、造型堆头、装饰道具等）
+- 有生动化陈列（海报、POP、价格牌、创意摆法等）
+- 整体陈列效果好，视觉吸引力强
+
+【较好】：有基本陈列主题和专区，有一定创意或生动化元素。
+
+【一般】：陈列杂乱，无主题、无专区、缺乏创意。
+
+【店容店貌评价】：
+- 好：有店招且店招醒目，商品陈列整齐有序，规范亮证经营
+- 较好：有店招且较醒目，商品陈列较整齐，能亮证经营
+- 一般：无店招，整体环境一般，陈列杂乱
+
+【陈列资源评价】：
+- 好：配备前柜、背柜等（两者都有）
+- 较好：配备前柜或背柜其中一项
+- 一般：无前柜、背柜等陈列资源
+
+【陈列面积评价】：
+- 好：≥2.5m²
+- 较好：1.5m²~2.5m²
+- 一般：1m²~1.5m²
+- 差：<1m²
+
+返回JSON：
+{
+  "rating": "好|较好|一般|差"
+}`</span>;
+        </pre>
+      </div>
+    </div>
+
+    <!-- 技术栈总结 -->
+    <div class="section">
+      <h2>📚 技术栈总结</h2>
+      <div class="code-block">
+        <pre>
+<span class="comment">// 前端框架</span>
+<span class="type">Vue 3</span>       - 响应式状态管理 + 组合式API
+<span class="type">Vuetify 3</span>   - UI组件库（卡片、按钮、图标）
+
+<span class="comment">// AI模型</span>
+<span class="type">Qwen/Qwen3-VL-32B-Instruct</span>  - 视觉语言模型
+
+<span class="comment">// API</span>
+<span class="type">SiliconFlow</span> - API接口服务
+
+<span class="comment">// 核心功能</span>
+<span class="type">FileReader</span>   - 图片转Base64预览
+<span class="type">fetch API</span>    - 调用AI接口
+<span class="type">正则表达式</span>  - 解析JSON结果
+        </pre>
+      </div>
+    </div>
+
+  </div>
+</body>
+</html>

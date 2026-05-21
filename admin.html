@@ -1,0 +1,412 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>店铺陈列AI评价系统 - 管理后台</title>
+  <script src="https://cdn.jsdelivr.net/npm/vue@3.4.0/dist/vue.global.prod.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/vuetify@3.4.0/dist/vuetify.min.js"></script>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/vuetify@3.4.0/dist/vuetify.min.css">
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;500;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@mdi/font@7.3.67/css/materialdesignicons.min.css">
+  <style>
+    * { font-family: 'Noto Sans SC', sans-serif; box-sizing: border-box; }
+    html, body { margin: 0; padding: 0; min-height: 100vh; background: #f5f5f5; }
+    .login-container { max-width: 400px; margin: 100px auto; }
+    .dashboard-container { padding: 20px; max-width: 1400px; margin: 0 auto; }
+    .stat-card { background: white; border-radius: 12px; padding: 20px; text-align: center; box-shadow: 0 2px 8px rgba(0,0,0,0.08); }
+    .stat-number { font-size: 36px; font-weight: bold; color: #667eea; }
+    .stat-label { color: #666; margin-top: 8px; }
+    .user-table-card { background: white; border-radius: 12px; padding: 20px; box-shadow: 0 2px 8px rgba(0,0,0,0.08); }
+  </style>
+</head>
+<body>
+  <div id="app">
+    <!-- 管理员登录 -->
+    <div v-if="!isLoggedIn" class="login-container">
+      <v-card class="pa-6" rounded="lg">
+        <v-card-title class="text-h5 text-center mb-4">
+          🔧 管理后台
+        </v-card-title>
+        <v-card-subtitle class="text-center mb-4">店铺陈列AI评价系统</v-card-subtitle>
+        <v-card-text>
+          <v-text-field v-model="adminUsername" label="管理员账号" variant="outlined" prepend-inner-icon="mdi-account"></v-text-field>
+          <v-text-field v-model="adminPassword" label="管理员密码" type="password" variant="outlined" prepend-inner-icon="mdi-lock"></v-text-field>
+          <v-alert v-if="loginError" type="error" class="mb-4" density="compact">{{ loginError }}</v-alert>
+          <v-btn block color="primary" size="large" @click="adminLogin" :loading="loading" rounded="lg">登录</v-btn>
+        </v-card-text>
+        <v-card-actions>
+          <v-btn variant="text" href="index-standalone.html">返回用户端</v-btn>
+        </v-card-actions>
+      </v-card>
+    </div>
+
+    <!-- 管理后台 -->
+    <div v-else class="dashboard-container">
+      <!-- 顶部导航 -->
+      <v-card class="mb-4 pa-4" rounded="lg">
+        <div class="d-flex justify-space-between align-center">
+          <div>
+            <h1 class="text-h5">🔧 管理后台</h1>
+            <p class="text-grey mb-0">店铺陈列AI评价系统</p>
+          </div>
+          <div class="d-flex ga-2 align-center">
+            <span class="text-grey">欢迎，{{ adminUsername }}</span>
+            <v-btn variant="text" color="error" @click="logout" rounded="lg">退出</v-btn>
+          </div>
+        </div>
+      </v-card>
+
+      <!-- 统计卡片 -->
+      <div class="d-flex flex-wrap ga-4 mb-4">
+        <div class="stat-card" style="flex: 1; min-width: 150px;">
+          <div class="stat-number">{{ stats.totalUsers }}</div>
+          <div class="stat-label">👥 用户总数</div>
+        </div>
+        <div class="stat-card" style="flex: 1; min-width: 150px;">
+          <div class="stat-number">{{ stats.totalReviews }}</div>
+          <div class="stat-label">📊 评价总数</div>
+        </div>
+        <div class="stat-card" style="flex: 1; min-width: 150px;">
+          <div class="stat-number" style="color: #4CAF50;">{{ stats.goodRate }}%</div>
+          <div class="stat-label">✅ 优良率</div>
+        </div>
+        <div class="stat-card" style="flex: 1; min-width: 150px;">
+          <div class="stat-number">{{ stats.todayReviews }}</div>
+          <div class="stat-label">📅 今日评价</div>
+        </div>
+      </div>
+
+      <!-- 用户管理 -->
+      <v-card class="user-table-card" rounded="lg">
+        <div class="d-flex justify-space-between align-center mb-4">
+          <h2 class="text-h6">👥 用户管理</h2>
+          <div class="d-flex ga-2">
+            <v-text-field v-model="searchText" label="搜索用户" variant="outlined" density="compact" prepend-inner-icon="mdi-magnify" hide-details style="width: 200px;"></v-text-field>
+            <v-btn color="primary" @click="showAddDialog = true" rounded="lg">
+              <v-icon start>mdi-plus</v-icon>添加用户
+            </v-btn>
+          </div>
+        </div>
+
+        <v-data-table
+          :headers="tableHeaders"
+          :items="filteredUsers"
+          :search="searchText"
+          rounded="lg"
+        >
+          <template #item.actions="{ item }">
+            <v-btn icon="mdi-pencil" variant="text" size="small" @click="editUser(item)"></v-btn>
+            <v-btn icon="mdi-delete" variant="text" size="small" color="error" @click="confirmDelete(item)"></v-btn>
+          </template>
+        </v-data-table>
+      </v-card>
+
+      <!-- 评价记录 -->
+      <v-card class="user-table-card mt-4" rounded="lg">
+        <h2 class="text-h6 mb-4">📋 最近评价记录</h2>
+        <v-data-table
+          :headers="reviewHeaders"
+          :items="recentReviews"
+          :items-per-page="10"
+          rounded="lg"
+        >
+          <template #item.display_rating="{ item }">
+            <v-chip :color="item.display_rating === '好' ? 'success' : item.display_rating === '较好' ? 'warning' : 'error'" size="small">{{ item.display_rating }}</v-chip>
+          </template>
+          <template #item.appearance_rating="{ item }">
+            <v-chip :color="item.appearance_rating === '好' ? 'success' : item.appearance_rating === '较好' ? 'warning' : 'error'" size="small">{{ item.appearance_rating }}</v-chip>
+          </template>
+          <template #item.created_at="{ item }">
+            {{ formatDate(item.created_at) }}
+          </template>
+        </v-data-table>
+      </v-card>
+    </div>
+
+    <!-- 添加/编辑用户对话框 -->
+    <v-dialog v-model="showAddDialog" max-width="500" rounded="lg">
+      <v-card class="pa-4">
+        <v-card-title class="text-h6">{{ editingUser ? '编辑用户' : '添加用户' }}</v-card-title>
+        <v-card-text>
+          <v-text-field v-model="userForm.email" label="邮箱" variant="outlined" :disabled="editingUser"></v-text-field>
+          <v-text-field v-model="userForm.password" label="密码" variant="outlined" type="password" hint="不修改留空"></v-text-field>
+          <v-text-field v-model="userForm.name" label="姓名" variant="outlined"></v-text-field>
+          <v-text-field v-model="userForm.department" label="部门" variant="outlined"></v-text-field>
+          <v-select v-model="userForm.role" :items="['客户经理', '店长', '管理员']" label="角色" variant="outlined"></v-select>
+        </v-card-text>
+        <v-card-actions>
+          <v-spacer></v-spacer>
+          <v-btn @click="closeUserDialog">取消</v-btn>
+          <v-btn color="primary" @click="saveUser">保存</v-btn>
+        </v-card-actions>
+      </v-card>
+    </v-dialog>
+
+    <!-- 删除确认对话框 -->
+    <v-dialog v-model="showDeleteDialog" max-width="400" rounded="lg">
+      <v-card class="pa-4">
+        <v-card-title class="text-h6">确认删除</v-card-title>
+        <v-card-text>确定要删除用户 "{{ userToDelete?.email }}" 吗？此操作不可恢复。</v-card-text>
+        <v-card-actions>
+          <v-spacer></v-spacer>
+          <v-btn @click="showDeleteDialog = false">取消</v-btn>
+          <v-btn color="error" @click="deleteUser">删除</v-btn>
+        </v-card-actions>
+      </v-card>
+    </v-dialog>
+
+    <!-- 提示消息 -->
+    <v-snackbar v-model="snackbar.show" :color="snackbar.color">{{ snackbar.text }}</v-snackbar>
+  </div>
+
+  <script>
+    const { createApp, ref, computed } = Vue;
+    const { createVuetify } = Vuetify;
+    const vuetify = createVuetify({ theme: { defaultTheme: 'light' } });
+
+    // 模拟数据库 - 实际使用时应替换为云端数据库
+    const DB_KEYS = {
+      admin: 'admin_account',
+      users: 'system_users',
+      reviews: 'system_reviews'
+    };
+
+    const app = createApp({
+      setup() {
+        // 登录状态
+        const isLoggedIn = ref(false);
+        const adminUsername = ref('');
+        const adminPassword = ref('');
+        const loading = ref(false);
+        const loginError = ref('');
+        const searchText = ref('');
+
+        // 对话框
+        const showAddDialog = ref(false);
+        const showDeleteDialog = ref(false);
+        const editingUser = ref(null);
+        const userToDelete = ref(null);
+        const userForm = ref({ email: '', password: '', name: '', department: '', role: '客户经理' });
+
+        // 数据
+        const users = ref([]);
+        const reviews = ref([]);
+        const snackbar = ref({ show: false, text: '', color: 'success' });
+
+        // 表格配置
+        const tableHeaders = [
+          { title: '邮箱', key: 'email' },
+          { title: '姓名', key: 'name' },
+          { title: '部门', key: 'department' },
+          { title: '角色', key: 'role' },
+          { title: '注册时间', key: 'created_at' },
+          { title: '操作', key: 'actions', sortable: false }
+        ];
+
+        const reviewHeaders = [
+          { title: '用户', key: 'user_email' },
+          { title: '陈列效果', key: 'display_rating' },
+          { title: '店容店貌', key: 'appearance_rating' },
+          { title: '评价时间', key: 'created_at' }
+        ];
+
+        // 计算属性
+        const stats = computed(() => {
+          const totalUsers = users.value.length;
+          const totalReviews = reviews.value.length;
+          
+          // 计算优良率
+          let goodCount = 0;
+          reviews.value.forEach(r => {
+            if ((r.display_rating === '好' || r.display_rating === '较好') && 
+                (r.appearance_rating === '好' || r.appearance_rating === '较好')) {
+              goodCount++;
+            }
+          });
+          const goodRate = totalReviews > 0 ? Math.round((goodCount / totalReviews) * 100) : 0;
+
+          // 今日评价
+          const today = new Date().toDateString();
+          const todayReviews = reviews.value.filter(r => new Date(r.created_at).toDateString() === today).length;
+
+          return { totalUsers, totalReviews, goodRate, todayReviews };
+        });
+
+        const filteredUsers = computed(() => {
+          if (!searchText.value) return users.value;
+          const search = searchText.value.toLowerCase();
+          return users.value.filter(u => 
+            u.email.toLowerCase().includes(search) ||
+            (u.name && u.name.toLowerCase().includes(search)) ||
+            (u.department && u.department.toLowerCase().includes(search))
+          );
+        });
+
+        const recentReviews = computed(() => {
+          return [...reviews.value].sort((a, b) => new Date(b.created_at) - new Date(a.created_at)).slice(0, 50);
+        });
+
+        // 方法
+        const showSnackbar = (text, color = 'success') => {
+          snackbar.value = { show: true, text, color };
+        };
+
+        const formatDate = (dateStr) => {
+          return new Date(dateStr).toLocaleString('zh-CN');
+        };
+
+        // 管理员登录
+        const adminLogin = () => {
+          if (!adminUsername.value || !adminPassword.value) {
+            loginError.value = '请输入账号和密码';
+            return;
+          }
+          loading.value = true;
+
+          // 从localStorage读取管理员账号
+          setTimeout(() => {
+            const storedAdmin = JSON.parse(localStorage.getItem(DB_KEYS.admin) || 'null');
+            
+            if (storedAdmin && storedAdmin.username === adminUsername.value && storedAdmin.password === adminPassword.value) {
+              isLoggedIn.value = true;
+              loginError.value = '';
+              loadData();
+            } else if (adminUsername.value === 'admin' && adminPassword.value === 'admin123') {
+              // 默认管理员账号
+              isLoggedIn.value = true;
+              loginError.value = '';
+              loadData();
+            } else {
+              loginError.value = '账号或密码错误';
+            }
+            loading.value = false;
+          }, 500);
+        };
+
+        const logout = () => {
+          isLoggedIn.value = false;
+          adminUsername.value = '';
+          adminPassword.value = '';
+        };
+
+        // 加载数据
+        const loadData = () => {
+          // 加载用户
+          const storedUsers = localStorage.getItem(DB_KEYS.users);
+          if (storedUsers) {
+            users.value = JSON.parse(storedUsers);
+          } else {
+            // 初始化一些测试用户
+            users.value = [
+              { id: 1, email: 'user1@example.com', name: '张三', department: '销售部', role: '客户经理', created_at: '2026-04-01' },
+              { id: 2, email: 'user2@example.com', name: '李四', department: '运营部', role: '店长', created_at: '2026-04-05' },
+              { id: 3, email: 'user3@example.com', name: '王五', department: '市场部', role: '客户经理', created_at: '2026-04-10' },
+            ];
+            saveUsers();
+          }
+
+          // 加载评价记录
+          const storedReviews = localStorage.getItem(DB_KEYS.reviews);
+          if (storedReviews) {
+            reviews.value = JSON.parse(storedReviews);
+          } else {
+            // 初始化一些测试数据
+            reviews.value = [
+              { id: 1, user_email: 'user1@example.com', display_rating: '好', appearance_rating: '好', created_at: '2026-04-15T10:00:00' },
+              { id: 2, user_email: 'user1@example.com', display_rating: '较好', appearance_rating: '好', created_at: '2026-04-16T09:00:00' },
+              { id: 3, user_email: 'user2@example.com', display_rating: '一般', appearance_rating: '较好', created_at: '2026-04-16T11:00:00' },
+            ];
+            saveReviews();
+          }
+        };
+
+        const saveUsers = () => {
+          localStorage.setItem(DB_KEYS.users, JSON.stringify(users.value));
+        };
+
+        const saveReviews = () => {
+          localStorage.setItem(DB_KEYS.reviews, JSON.stringify(reviews.value));
+        };
+
+        // 用户管理
+        const editUser = (user) => {
+          editingUser.value = user;
+          userForm.value = { ...user, password: '' };
+          showAddDialog.value = true;
+        };
+
+        const closeUserDialog = () => {
+          showAddDialog.value = false;
+          editingUser.value = null;
+          userForm.value = { email: '', password: '', name: '', department: '', role: '客户经理' };
+        };
+
+        const saveUser = () => {
+          if (!userForm.value.email) {
+            showSnackbar('请输入邮箱', 'error');
+            return;
+          }
+
+          if (editingUser.value) {
+            // 编辑
+            const index = users.value.findIndex(u => u.id === editingUser.value.id);
+            if (index !== -1) {
+              users.value[index] = { 
+                ...users.value[index], 
+                name: userForm.value.name,
+                department: userForm.value.department,
+                role: userForm.value.role,
+                ...(userForm.value.password ? { password: userForm.value.password } : {})
+              };
+              showSnackbar('用户已更新', 'success');
+            }
+          } else {
+            // 新增
+            const newUser = {
+              id: Date.now(),
+              email: userForm.value.email,
+              password: userForm.value.password || '123456',
+              name: userForm.value.name || '',
+              department: userForm.value.department || '',
+              role: userForm.value.role || '客户经理',
+              created_at: new Date().toISOString()
+            };
+            users.value.push(newUser);
+            showSnackbar('用户已添加', 'success');
+          }
+
+          saveUsers();
+          closeUserDialog();
+        };
+
+        const confirmDelete = (user) => {
+          userToDelete.value = user;
+          showDeleteDialog.value = true;
+        };
+
+        const deleteUser = () => {
+          if (userToDelete.value) {
+            users.value = users.value.filter(u => u.id !== userToDelete.value.id);
+            saveUsers();
+            showSnackbar('用户已删除', 'success');
+          }
+          showDeleteDialog.value = false;
+          userToDelete.value = null;
+        };
+
+        return {
+          isLoggedIn, adminUsername, adminPassword, loading, loginError,
+          searchText, showAddDialog, showDeleteDialog, editingUser, userToDelete, userForm,
+          users, reviews, snackbar, tableHeaders, reviewHeaders, stats,
+          filteredUsers, recentReviews, adminLogin, logout, formatDate,
+          editUser, closeUserDialog, saveUser, confirmDelete, deleteUser
+        };
+      }
+    });
+
+    app.use(vuetify);
+    app.mount('#app');
+  </script>
+</body>
+</html>
